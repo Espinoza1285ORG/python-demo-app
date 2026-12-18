@@ -20,13 +20,13 @@ concurrency:
 jobs:
   test:
     name: Lint and test
-    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/python-ci.yml@v0.4.0
+    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/python-ci.yml@v0.4.1
     with:
       python-version: "3.12" # same as the Docker base image
 
   image:
     name: Image
     needs: test # don't build an image from code that fails its tests
-    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/docker-build-scan.yml@v0.4.0
+    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/docker-build-scan.yml@v0.4.1
     with:
       image-name: python-demo-app
