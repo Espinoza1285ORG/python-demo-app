@@ -1,0 +1,40 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - pdb.yaml
+
+configMapGenerator:
+  - name: python-demo-app-config
+    behavior: merge
+    literals:
+      - APP_ENV=prod
+      - LOG_LEVEL=INFO
+
+# Two replicas so one pod can restart or move without downtime.
+replicas:
+  - name: python-demo-app
+    count: 2
+
+# Placeholder until Section 9 (prod ACR, tag set by the pipeline).
+images:
+  - name: python-demo-app
+    newName: acrespinozaprodeus2.azurecr.io/python-demo-app
+    newTag: 0.1.0
+
+# Spread the replicas across nodes and the zones the prod node pool uses.
+patches:
+  - target:
+      kind: Deployment
+      name: python-demo-app
+    patch: |-
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value:
+          - maxSkew: 1
+            topologyKey: topology.kubernetes.io/zone
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: python-demo-app

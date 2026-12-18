@@ -1,0 +1,10 @@
+# Keep at least one pod running during voluntary disruptions (node upgrades, drains).
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: python-demo-app
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: python-demo-app

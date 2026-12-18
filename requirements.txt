@@ -1,0 +1,4 @@
+# Runtime dependencies (installed in the container image).
+# Exact versions = reproducible builds; update them deliberately.
+fastapi==0.168.3
+uvicorn==0.58.0

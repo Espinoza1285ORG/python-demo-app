@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: python-demo-app
+spec:
+  # LoadBalancer asks Azure for a public IP on the AKS load balancer.
+  # The NSG rule "aks-allow-web-inbound" in terraform-azure-live allows port 80.
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: python-demo-app
+  ports:
+    - name: http
+      port: 80          # port users connect to
+      targetPort: http  # the container's named port (8000)
