@@ -1,6 +1,10 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
+# The namespace itself is an AKS managed namespace created by the
+# infrastructure pipeline (terraform-azure-live, app-namespace/namespace),
+# with the restricted Pod Security label and a CPU/memory quota. The app
+# pipeline may deploy into it but not create namespaces.
 namespace: python-demo-app
 
 labels:
@@ -9,7 +13,6 @@ labels:
     includeSelectors: false
 
 resources:
-  - namespace.yaml
   - deployment.yaml
   - service.yaml
 

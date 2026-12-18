@@ -10,7 +10,9 @@ def main() -> None:
     uvicorn.run(
         "app.main:build_app",
         factory=True,
-        host="0.0.0.0",  # listen on all interfaces so the container port is reachable
+        # Must listen on all interfaces so traffic can reach the container; the
+        # network boundary is the Kubernetes Service and the NSG, not this process.
+        host="0.0.0.0",  # noqa: S104
         port=settings.port,
         log_config=None,  # keep our JSON logging instead of uvicorn's default format
         proxy_headers=True,

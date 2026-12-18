@@ -12,7 +12,12 @@ from app.main import create_app
 @pytest.fixture
 def client():
     settings = load_settings(
-        {"APP_ENV": "dev", "APP_VERSION": "1.2.3", "GIT_SHA": "abc123", "BUILD_TIME": "2026-12-17T00:00:00Z"}
+        {
+            "APP_ENV": "dev",
+            "APP_VERSION": "1.2.3",
+            "GIT_SHA": "abc123",
+            "BUILD_TIME": "2026-12-17T00:00:00Z",
+        }
     )
     return TestClient(create_app(settings))
 

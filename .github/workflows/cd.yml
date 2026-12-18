@@ -1,0 +1,65 @@
+# CD: runs after every merge to main.
+#
+#   lint + unit tests --> build, scan, push to the DEV registry
+#     (tag = Git commit) --> deploy to dev AKS and check health
+#
+# The deploy job only runs when the repository variable DEPLOY_TO_AKS is
+# "true" (Settings > Secrets and variables > Actions > Variables). AKS is only
+# created for demos, so it stays "false" the rest of the time and the job shows
+# as skipped.
+name: CD
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"] # a README change is not a new version of the app
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One dev release at a time; a newer merge waits for the running one.
+concurrency:
+  group: cd-dev
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Lint and test
+    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/python-ci.yml@v0.4.0
+    with:
+      python-version: "3.12"
+
+  publish:
+    name: Publish to dev ACR
+    needs: test
+    permissions:
+      contents: read
+      id-token: write # OIDC sign-in to Azure
+    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/docker-publish.yml@v0.4.0
+    with:
+      environment: dev
+      registry: acrespinozadeveus2
+      image-name: python-demo-app
+    secrets: inherit
+
+  deploy:
+    name: Deploy to dev AKS
+    needs: publish
+    if: vars.DEPLOY_TO_AKS == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/aks-deploy.yml@v0.4.0
+    with:
+      environment: dev
+      resource-group: rg-espinoza-dev-eus2
+      cluster-name: aks-espinoza-dev-eus2
+      namespace: python-demo-app
+      overlay: k8s/overlays/dev
+      image: ${{ needs.publish.outputs.image }}
+      digest: ${{ needs.publish.outputs.digest }}
+      expected-version: ${{ needs.publish.outputs.tag }}
+      deployment: python-demo-app
+      service: python-demo-app
+    secrets: inherit

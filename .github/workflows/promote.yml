@@ -1,0 +1,62 @@
+# Promote: copy an image that was tested in dev to prod, WITHOUT rebuilding,
+# then deploy it to prod AKS.
+#
+#   Actions > Promote to prod > Run workflow > enter the image tag
+#   (the short Git commit shown by the CD run, e.g. 3f2c1ab)
+#
+# Runs in the "prod" GitHub environment, so it only runs from main and waits
+# for a reviewer's approval. The deploy job only runs when DEPLOY_TO_AKS is
+# "true" (see cd.yml).
+name: Promote to prod
+run-name: promote ${{ inputs.tag }} to prod
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag to promote (short Git commit from the CD run, e.g. 3f2c1ab)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-prod
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Copy dev image to prod ACR
+    permissions:
+      contents: read
+      id-token: write
+    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/promote-image.yml@v0.4.0
+    with:
+      environment: prod
+      source-registry: acrespinozadeveus2
+      target-registry: acrespinozaprodeus2
+      image-name: python-demo-app
+      tag: ${{ inputs.tag }}
+    secrets: inherit
+
+  deploy:
+    name: Deploy to prod AKS
+    needs: promote
+    if: vars.DEPLOY_TO_AKS == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/aks-deploy.yml@v0.4.0
+    with:
+      environment: prod
+      resource-group: rg-espinoza-prod-eus2
+      cluster-name: aks-espinoza-prod-eus2
+      namespace: python-demo-app
+      overlay: k8s/overlays/prod
+      image: ${{ needs.promote.outputs.image }}
+      digest: ${{ needs.promote.outputs.digest }}
+      expected-version: ${{ inputs.tag }}
+      deployment: python-demo-app
+      service: python-demo-app
+    secrets: inherit

@@ -2,3 +2,17 @@
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-ra"
+
+[tool.ruff]
+target-version = "py312" # same Python as the Docker image
+line-length = 100
+
+[tool.ruff.lint]
+# E/W: style errors, F: real bugs (unused names, undefined variables),
+# I: import order, B: common bug patterns, UP: modern Python syntax,
+# S: security checks (bandit rules).
+select = ["E", "W", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest uses plain assert statements by design.
+"tests/**" = ["S101"]
