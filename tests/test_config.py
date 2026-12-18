@@ -12,7 +12,9 @@ def test_defaults_when_no_variables_set():
 
 
 def test_reads_values_from_environment():
-    s = load_settings({"APP_ENV": "PROD", "LOG_LEVEL": "debug", "PORT": "9000", "GIT_SHA": "abc123"})
+    s = load_settings(
+        {"APP_ENV": "PROD", "LOG_LEVEL": "debug", "PORT": "9000", "GIT_SHA": "abc123"}
+    )
     assert s.app_env == "prod"
     assert s.log_level == "DEBUG"
     assert s.port == 9000

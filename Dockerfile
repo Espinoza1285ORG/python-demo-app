@@ -34,6 +34,14 @@ LABEL org.opencontainers.image.source="https://github.com/Espinoza1285ORG/python
       org.opencontainers.image.version=$APP_VERSION \
       org.opencontainers.image.revision=$GIT_SHA
 
+# Install Debian security fixes released after the base image was built. The
+# Trivy scan in CI fails on fixable HIGH/CRITICAL vulnerabilities, and the
+# official image is not always rebuilt quickly.
+# hadolint ignore=DL3005
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
+
 # Run as an unprivileged user, never root. A fixed numeric UID lets Kubernetes
 # verify "runAsNonRoot" without looking up names.
 RUN groupadd --system --gid 10001 app \

@@ -5,8 +5,8 @@ same container image runs unchanged in dev and prod; only the variables differ.
 """
 
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Mapping
 
 VALID_ENVS = {"local", "dev", "prod"}
 VALID_LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}

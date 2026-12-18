@@ -23,11 +23,11 @@ app/
   logging_config.py  JSON logs to stdout
 tests/               pytest unit tests
 requirements.txt     runtime dependencies (exact versions)
-requirements-dev.txt test dependencies (adds pytest, httpx2)
+requirements-dev.txt test dependencies (adds pytest, httpx2, ruff)
 Dockerfile           multi-stage build, non-root user, health check
 .dockerignore        keeps tests, git history and secrets out of the image
 k8s/
-  base/              namespace, deployment, service, config shared by all envs
+  base/              deployment, service, config shared by all envs
   overlays/dev/      1 replica, DEBUG logs, dev ACR image
   overlays/prod/     2 replicas spread across zones, disruption budget, prod ACR image
 ```
@@ -57,7 +57,9 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
 
-# 2. Run the tests
+# 2. Check code quality and run the tests (the same checks CI runs)
+ruff check .
+ruff format --check .
 pytest
 
 # 3. Start the app, then open http://localhost:8000 and http://localhost:8000/docs
@@ -107,8 +109,44 @@ Security settings in the deployment:
 - runs as user 10001, never root (`runAsNonRoot`)
 - read-only root filesystem, all Linux capabilities dropped
 - no privilege escalation, default seccomp profile
-- namespace enforces the `restricted` Pod Security Standard
+- namespace enforces the `restricted` Pod Security Standard and a CPU/memory
+  quota. It is an AKS managed namespace created by
+  [terraform-azure-live](https://github.com/Espinoza1285ORG/terraform-azure-live),
+  so the manifests don't contain it and the pipeline can't create namespaces
 - no Kubernetes API token mounted (the app doesn't need one)
 
-The image names in the overlays are placeholders. In Section 9 the app pipeline
-will build the image, push it to ACR and deploy it.
+The image in each overlay is only a default; the pipeline deploys the exact
+image it built, pinned by digest.
+
+## CI/CD
+
+All three workflows call versioned reusable workflows from
+[github-reusable-workflows](https://github.com/Espinoza1285ORG/github-reusable-workflows).
+
+| Workflow | When | What |
+|---|---|---|
+| `ci.yml` | Every pull request | ruff lint and format check, pytest, then build the image and scan it with Trivy (no push, no Azure) |
+| `cd.yml` | Every merge to main | Same checks, then sign in to Azure (OIDC), build, scan and push to the **dev** ACR tagged with the Git commit, then deploy to dev AKS and check `/health` and `/version` |
+| `promote.yml` | By hand: Actions > Promote to prod > enter a tag | After a prod reviewer approves: copy that exact image from the dev ACR to the prod ACR **without rebuilding** (same digest), then deploy it to prod AKS and check it |
+
+```
+pull request:  lint + test --> build + scan                                (no Azure)
+merge:         lint + test --> build + scan + push (dev ACR) --> deploy dev --> health check
+promote:       copy by digest (dev ACR -> prod ACR) --> deploy prod --> health check
+```
+
+**Image versions.** Every image is tagged with its Git commit (e.g. `3f2c1ab`),
+never `latest`. A tag is pushed once and never overwritten, and deployments use
+the image digest (`sha256:...`), so you always know exactly what is running,
+and `/version` shows the same commit.
+
+**Deploying to AKS** only happens when the repository variable `DEPLOY_TO_AKS`
+is `true` (Settings > Secrets and variables > Actions > Variables). AKS is only
+created for demos, so it is normally `false` and the deploy jobs are skipped.
+
+**Azure access.** The workflows sign in with OIDC as the `app-deployer`
+identity of the GitHub environment (`dev` or `prod`); no password is stored.
+Each environment holds `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and
+`AZURE_SUBSCRIPTION_ID` as secrets. The identity can push to its own registry
+(prod can also read the dev registry, to promote) and deploy into the
+`python-demo-app` namespace only.

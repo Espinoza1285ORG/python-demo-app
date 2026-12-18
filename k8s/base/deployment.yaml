@@ -40,7 +40,8 @@ spec:
               cpu: 50m
               memory: 64Mi
             limits:
-              memory: 256Mi   # no CPU limit: avoids throttling; the request still reserves CPU
+              cpu: 250m       # required: the namespace quota caps total CPU limits
+              memory: 256Mi
           # startup: give the app time to boot before the other probes begin.
           startupProbe:
             httpGet:

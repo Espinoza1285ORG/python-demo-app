@@ -7,7 +7,7 @@ there. One JSON object per line is easy to search and filter later.
 import json
 import logging
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 # Fields we attach to request log records via `extra=`.
 EXTRA_FIELDS = ("method", "path", "status", "duration_ms", "client")
@@ -16,7 +16,7 @@ EXTRA_FIELDS = ("method", "path", "status", "duration_ms", "client")
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         entry = {
-            "time": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
+            "time": datetime.fromtimestamp(record.created, tz=UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
