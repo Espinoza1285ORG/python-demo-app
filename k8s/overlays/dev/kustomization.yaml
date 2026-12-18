@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+configMapGenerator:
+  - name: python-demo-app-config
+    behavior: merge
+    literals:
+      - APP_ENV=dev
+      - LOG_LEVEL=DEBUG
+
+replicas:
+  - name: python-demo-app
+    count: 1
+
+# Placeholder until Section 9: the app pipeline will push the image to the dev
+# ACR and set newTag to the Git commit.
+images:
+  - name: python-demo-app
+    newName: acrespinozadeveus2.azurecr.io/python-demo-app
+    newTag: 0.1.0
