@@ -1,0 +1,104 @@
+# Deploy an existing image: run an image that is ALREADY in the dev registry on
+# dev AKS, without rebuilding it. Use it to deploy to a new cluster, to redeploy,
+# or to roll back to an earlier version.
+#
+#   Actions > Deploy an existing image > Run workflow > enter the image tag
+#   (the short Git commit shown by the CD run, e.g. 3f2c1ab)
+#
+#   look up the tag in the registry --> deploy that exact image --> check health
+#
+# Unlike cd.yml it ignores DEPLOY_TO_AKS, because someone starts it on purpose.
+# If dev AKS doesn't exist, it fails and changes nothing.
+name: Deploy an existing image
+run-name: deploy ${{ inputs.tag }} to dev
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag to deploy (short Git commit from the CD run, e.g. 3f2c1ab)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# The same group as cd.yml, so two deployments to dev never overlap.
+concurrency:
+  group: cd-dev
+  cancel-in-progress: false
+
+jobs:
+  find:
+    name: Find the image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: dev # main only; holds the AZURE_* secrets
+    permissions:
+      contents: read
+      id-token: write # OIDC sign-in to Azure
+    outputs:
+      image: ${{ steps.find.outputs.image }}
+      digest: ${{ steps.find.outputs.digest }}
+    env:
+      REGISTRY: acrespinozadeveus2
+      IMAGE_NAME: python-demo-app
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the tag
+        run: |
+          [[ "$TAG" =~ ^[0-9a-f]{7}$ ]] || { echo "::error::tag must be a 7-character Git commit, e.g. 3f2c1ab."; exit 1; }
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign in to the registry
+        run: az acr login --name "$REGISTRY"
+
+      # The digest is the image's exact fingerprint. Deploying by digest means the
+      # cluster runs this image and no other.
+      - name: Look up the image
+        id: find
+        run: |
+          image="$REGISTRY.azurecr.io/$IMAGE_NAME"
+          if ! out=$(docker buildx imagetools inspect "$image:$TAG" --format '{{json .}}' 2>&1); then
+            echo "::error::Could not read $image:$TAG. Is the tag right?"
+            echo "$out"
+            exit 1
+          fi
+          digest=$(jq -r '.manifest.digest' <<<"$out")
+          platform=$(jq -r '"\(.image.os)/\(.image.architecture)"' <<<"$out")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Could not read the image's digest."; exit 1; }
+          # Images from before b91fb2e are amd64 and can't run on the Arm64 nodes.
+          [[ "$platform" == "linux/arm64" ]] || { echo "::error::$TAG is built for $platform, but the AKS nodes are linux/arm64."; exit 1; }
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Image to deploy"
+            echo "- Image: \`$image:$TAG\` ($platform)"
+            echo "- Digest: \`$digest\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy to dev AKS
+    needs: find
+    permissions:
+      contents: read
+      id-token: write
+    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/aks-deploy.yml@v0.5.0
+    with:
+      environment: dev
+      resource-group: rg-espinoza-dev-eus2
+      cluster-name: aks-espinoza-dev-eus2
+      namespace: python-demo-app
+      overlay: k8s/overlays/dev
+      image: ${{ needs.find.outputs.image }}
+      digest: ${{ needs.find.outputs.digest }}
+      expected-version: ${{ inputs.tag }}
+      deployment: python-demo-app
+      service: python-demo-app
+    secrets: inherit
