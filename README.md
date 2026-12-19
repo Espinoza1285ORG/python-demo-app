@@ -115,6 +115,11 @@ Security settings in the deployment:
   so the manifests don't contain it and the pipeline can't create namespaces
 - no Kubernetes API token mounted (the app doesn't need one)
 
+**Where the pods run.** The nodes are Arm64 (`Standard_D2pls_v7`), so the
+pipeline builds the image for `linux/arm64` and the deployment has
+`nodeSelector: kubernetes.io/arch: arm64`. The cluster's `system` pool only
+accepts Kubernetes' own pods; the app runs on the `apppool` node pool.
+
 The image in each overlay is only a default; the pipeline deploys the exact
 image it built, pinned by digest.
 

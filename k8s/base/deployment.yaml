@@ -19,6 +19,11 @@ spec:
         app.kubernetes.io/name: python-demo-app
     spec:
       automountServiceAccountToken: false   # the app never talks to the Kubernetes API
+      # The image is built for Arm64, so only run it on Arm64 nodes. No
+      # tolerations: the system pool's CriticalAddonsOnly taint keeps the app off
+      # it, so the app runs on the user pool (apppool).
+      nodeSelector:
+        kubernetes.io/arch: arm64
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
