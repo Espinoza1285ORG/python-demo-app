@@ -125,13 +125,14 @@ image it built, pinned by digest.
 
 ## CI/CD
 
-All three workflows call versioned reusable workflows from
+All four workflows call versioned reusable workflows from
 [github-reusable-workflows](https://github.com/Espinoza1285ORG/github-reusable-workflows).
 
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | Every pull request | ruff lint and format check, pytest, then build the image and scan it with Trivy (no push, no Azure) |
 | `cd.yml` | Every merge to main | Same checks, then sign in to Azure (OIDC), build, scan and push to the **dev** ACR tagged with the Git commit, then deploy to dev AKS and check `/health` and `/version` |
+| `deploy.yml` | By hand: Actions > Deploy an existing image > enter a tag | Deploy an image already in the dev ACR to dev AKS, without rebuilding, and check it. For a new cluster, a redeploy or a rollback. Arm64 images only |
 | `promote.yml` | By hand: Actions > Promote to prod > enter a tag | After a prod reviewer approves: copy that exact image from the dev ACR to the prod ACR **without rebuilding** (same digest), then deploy it to prod AKS and check it |
 
 ```
@@ -148,6 +149,7 @@ and `/version` shows the same commit.
 **Deploying to AKS** only happens when the repository variable `DEPLOY_TO_AKS`
 is `true` (Settings > Secrets and variables > Actions > Variables). AKS is only
 created for demos, so it is normally `false` and the deploy jobs are skipped.
+`deploy.yml` ignores the variable, because someone starts it on purpose.
 
 **Azure access.** The workflows sign in with OIDC as the `app-deployer`
 identity of the GitHub environment (`dev` or `prod`); no password is stored.
