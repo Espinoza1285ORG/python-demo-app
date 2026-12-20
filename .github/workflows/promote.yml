@@ -31,7 +31,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/promote-image.yml@v0.5.2
+    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/promote-image.yml@v0.6.0
     with:
       environment: prod
       source-registry: acrespinozadeveus2
@@ -47,7 +47,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/aks-deploy.yml@v0.5.2
+    uses: Espinoza1285ORG/github-reusable-workflows/.github/workflows/aks-deploy.yml@v0.6.0
     with:
       environment: prod
       resource-group: rg-espinoza-prod-eus2
@@ -59,4 +59,5 @@ jobs:
       expected-version: ${{ inputs.tag }}
       deployment: python-demo-app
       service: python-demo-app
+      secret-name: python-demo-app-secret # value: APP_SECRET_KEY of the GitHub environment
     secrets: inherit

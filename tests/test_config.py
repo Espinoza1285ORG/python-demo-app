@@ -33,3 +33,10 @@ def test_reads_values_from_environment():
 def test_invalid_values_are_rejected(env):
     with pytest.raises(ValueError):
         load_settings(env)
+
+
+def test_secret_key_is_read_but_hidden_when_settings_are_printed():
+    value = "test-only-value"
+    s = load_settings({"APP_SECRET_KEY": value})
+    assert s.secret_key == value
+    assert value not in repr(s)

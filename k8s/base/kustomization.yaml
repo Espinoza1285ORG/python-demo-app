@@ -15,6 +15,7 @@ labels:
 resources:
   - deployment.yaml
   - service.yaml
+  - serviceaccount.yaml
 
 # Generates the ConfigMap with a content hash in its name, so changing a value
 # automatically rolls out new pods.
