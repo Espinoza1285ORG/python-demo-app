@@ -45,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "message": f"Hello from {settings.app_name}!",
             "environment": settings.app_env,
+            "secret_loaded": bool(settings.secret_key),  # never the value itself
         }
 
     @app.get("/health")

@@ -30,6 +30,15 @@ def test_home_returns_welcome_message_and_environment(client):
     assert body["environment"] == "dev"
 
 
+def test_home_reports_whether_the_secret_is_loaded_but_never_its_value(client):
+    assert client.get("/").json()["secret_loaded"] is False
+
+    settings = load_settings({"APP_SECRET_KEY": "test-only-value"})
+    response = TestClient(create_app(settings)).get("/")
+    assert response.json()["secret_loaded"] is True
+    assert "test-only-value" not in response.text
+
+
 def test_health_returns_ok(client):
     response = client.get("/health")
     assert response.status_code == 200

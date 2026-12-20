@@ -6,7 +6,7 @@ same container image runs unchanged in dev and prod; only the variables differ.
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 VALID_ENVS = {"local", "dev", "prod"}
 VALID_LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
@@ -21,6 +21,7 @@ class Settings:
     git_sha: str
     build_time: str
     port: int
+    secret_key: str = field(default="", repr=False)  # repr=False keeps it out of logs
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
@@ -51,4 +52,5 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         git_sha=env.get("GIT_SHA", "unknown"),
         build_time=env.get("BUILD_TIME", "unknown"),
         port=port,
+        secret_key=env.get("APP_SECRET_KEY", ""),
     )

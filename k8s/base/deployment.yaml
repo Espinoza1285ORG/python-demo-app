@@ -18,6 +18,7 @@ spec:
       labels:
         app.kubernetes.io/name: python-demo-app
     spec:
+      serviceAccountName: python-demo-app
       automountServiceAccountToken: false   # the app never talks to the Kubernetes API
       # The image is built for Arm64, so only run it on Arm64 nodes. No
       # tolerations: the system pool's CriticalAddonsOnly taint keeps the app off
@@ -40,6 +41,10 @@ spec:
           envFrom:
             - configMapRef:
                 name: python-demo-app-config
+            # Not in Git: the deploy pipeline creates this Secret from the GitHub
+            # environment secret APP_SECRET_KEY. Without it, new pods don't start.
+            - secretRef:
+                name: python-demo-app-secret
           resources:
             requests:
               cpu: 50m
