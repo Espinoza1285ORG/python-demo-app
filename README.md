@@ -4,6 +4,13 @@ A small [FastAPI](https://fastapi.tiangolo.com/) web service, packaged as a
 container and deployed to AKS. The infrastructure it runs on is defined in
 [terraform-azure-live](https://github.com/Espinoza1285ORG/terraform-azure-live).
 
+**Technologies:** Python 3.12, FastAPI, Docker, Kubernetes with Kustomize, GitHub
+Actions, Azure Container Registry (ACR) and Azure Kubernetes Service (AKS).
+
+**Prerequisites:** Python 3.12 to run it locally, Docker to build the image. To
+deploy, the Azure infrastructure must exist and the GitHub environments need the
+secrets listed under [CI/CD](#cicd).
+
 ## Endpoints
 
 | Path       | Purpose                                     | Example response |
@@ -164,3 +171,41 @@ Each environment holds `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and
 `AZURE_SUBSCRIPTION_ID` as secrets, plus the app's own `APP_SECRET_KEY`. The identity can push to its own registry
 (prod can also read the dev registry, to promote) and deploy into the
 `python-demo-app` namespace only.
+
+## Operating the app
+
+These commands need access to the namespace and an Azure login. They use dev:
+
+```bash
+az aks namespace get-credentials --resource-group rg-espinoza-dev-eus2 \
+  --cluster-name aks-espinoza-dev-eus2 --name python-demo-app
+kubelogin convert-kubeconfig -l azurecli
+
+kubectl get pods,service -n python-demo-app
+kubectl logs deployment/python-demo-app -n python-demo-app
+kubectl describe pod <pod-name> -n python-demo-app    # events are at the bottom
+```
+
+**Roll back** by running **Deploy an existing image** with an earlier tag, then
+check `/version`. The next merge deploys the newest version again.
+
+## Troubleshooting
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Pod fails with `exec format error`, or the deploy workflow refuses the tag | The image was built for amd64, but the nodes are Arm64 | Use a tag from `b91fb2e` or later |
+| Pod stays `Pending` | No node matches, or no free CPU or memory | `kubectl describe pod` shows the reason |
+| Pod shows `CreateContainerConfigError` | The Secret or ConfigMap it needs doesn't exist | Deploy with the pipeline, which creates the Secret. `kubectl apply -k` doesn't |
+| `secret-name is set, but APP_SECRET_KEY is empty` | The GitHub environment has no `APP_SECRET_KEY` | Add it to the environment, then run the deploy again |
+| The homepage shows `"secret_loaded": false` | The app started without `APP_SECRET_KEY` | Normal when running locally without it. In AKS, deploy again |
+| Promotion says the tag `already exists with a DIFFERENT digest` | Prod's registry holds another image under that tag (`266e686` is one) | Promote a newer tag. Tags are never overwritten |
+| The deploy job is skipped | `DEPLOY_TO_AKS` isn't `true` | Set the variable if the cluster exists |
+| `kubectl get nodes` is `Forbidden` | Expected: access covers only this namespace | Use the commands above |
+
+## Destroying safely
+
+Before AKS is destroyed, set `DEPLOY_TO_AKS` to `false`, so merges don't try to
+deploy to it. Then follow the steps in
+[terraform-azure-live](https://github.com/Espinoza1285ORG/terraform-azure-live#destroying-safely).
+Destroying the namespace also removes the app and its public IP. The images stay
+in the registry unless that is destroyed too.
